@@ -2,37 +2,35 @@ import streamlit as st
 import pandas as pd
 import os
 
-# Função para carregar os dados de forma segura
+# Função otimizada para carregar a Tabela de Cargas
 @st.cache_data
-def load_data():
-    # O caminho base é onde o app.py está localizado
-    base_path = os.path.dirname(__file__)
-    
-    # Nome dos arquivos conforme estão no seu GitHub
-    arquivos = {
-        "cargas": "00 - Dimensionamento Cálice de Fundação.xlsx - Tab_Planta_de_Carga.csv",
-        "consolo": "00 - Dimensionamento Cálice de Fundação.xlsx - Consolo.csv",
-        "bd_consolo": "00 - Dimensionamento Cálice de Fundação.xlsx - bd_consolo.csv",
-        "tabela_aco": "00 - Dimensionamento Cálice de Fundação.xlsx - tabela_aço.csv"
-    }
-    
-    data = {}
-    for key, filename in arquivos.items():
-        caminho_completo = os.path.join(base_path, filename)
-        if os.path.exists(caminho_completo):
-            data[key] = pd.read_csv(caminho_completo)
-        else:
-            st.error(f"Arquivo não encontrado: {filename}. Verifique se o nome no GitHub está idêntico.")
-            data[key] = None
-    return data
+def load_cargas():
+    # Caminho do arquivo (garanta que o nome esteja exato conforme o seu GitHub)
+    file_path = "00 - Dimensionamento Cálice de Fundação.xlsx - Tab_Planta_de_Carga.csv"
+    if os.path.exists(file_path):
+        df = pd.read_csv(file_path)
+        # Limpeza básica: remover linhas vazias que costumam vir em exportações de Excel
+        df = df.dropna(how='all') 
+        return df
+    else:
+        st.error(f"Arquivo {file_path} não encontrado no servidor.")
+        return None
 
-# Carrega os dados
-data = load_data()
-df_cargas = data["cargas"]
+# --- Interface do Usuário ---
+st.header("📊 Importação da Planta de Cargas")
+df_cargas = load_cargas()
 
-# Verificação simples para ver se funcionou
 if df_cargas is not None:
-    st.success("Arquivos carregados com sucesso!")
-    st.write(df_cargas.head())
-else:
-    st.warning("Verifique se todos os arquivos .csv estão na pasta raiz do seu repositório GitHub.")
+    # Seleção de pilar baseada na coluna 'Nome' da planilha
+    pilares = df_cargas["Nome"].dropna().unique()
+    pilar_escolhido = st.selectbox("Selecione o pilar para dimensionar:", pilares)
+    
+    # Filtra os dados do pilar selecionado
+    dados_pilar = df_cargas[df_cargas["Nome"] == pilar_escolhido].iloc[0]
+    
+    # Exibe os esforços recuperados
+    st.write(f"### Dados do Pilar {pilar_escolhido}")
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Carga Vertical", f"{dados_pilar['Carga Máx. (tf)']} tf")
+    col2.metric("Momento Mx", f"{dados_pilar['Mx Máx (kgf.m)']} kgf.m")
+    col3.metric("Momento My", f"{dados_pilar['My Máx  (kgf.m)']} kgf.m")
